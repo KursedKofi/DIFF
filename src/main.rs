@@ -1,28 +1,22 @@
 use vexide::prelude::*;
 
-struct Robot {}
+mod autonomous;
+mod driver;
+mod robot;
+
+use crate::robot::Robot;
 
 impl Compete for Robot {
     async fn autonomous(&mut self) {
-        println!("Autonomous!");
+        self.autonomous().await;
     }
 
     async fn driver(&mut self) {
-        println!("Driver!");
+        self.drive().await;
     }
 }
 
 #[vexide::main(banner(enabled = false))]
 async fn main(peripherals: Peripherals) {
-    let robot = Robot {};
-
-    robot.compete().await;
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn it_adds_two() {
-        assert_eq!(2 + 2, 4);
-    }
+    Robot::new(peripherals).compete().await;
 }
