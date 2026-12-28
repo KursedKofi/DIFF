@@ -1,6 +1,7 @@
 use vexide::prelude::*;
 
 mod autonomous;
+mod dashboard;
 mod driver;
 mod robot;
 
