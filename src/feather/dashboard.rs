@@ -1,4 +1,3 @@
-use crate::Robot;
 use core::fmt::Display as Show;
 use vexide::{
     display::{Display, Font, FontFamily, FontSize, Rect, RenderMode, Text},
@@ -6,7 +5,6 @@ use vexide::{
     smart::{SmartDeviceType, SmartPort},
 };
 
-const OWNED: [u8; 1] = [1]; // ports Robot already uses
 const ROWS: usize = 8;
 type Color = (u8, u8, u8);
 const BG: Color = (0, 0, 0);
@@ -24,6 +22,27 @@ enum Device {
     Optical(OpticalSensor),
     Distance(DistanceSensor),
     Imu(InertialSensor),
+}
+
+#[allow(dead_code)]
+pub(crate) enum Watch<'a> {
+    Motor(&'a Motor),
+    Rotation(&'a RotationSensor),
+    Optical(&'a OpticalSensor),
+    Distance(&'a DistanceSensor),
+    Imu(&'a InertialSensor),
+}
+
+impl Watch<'_> {
+    fn port(&self) -> u8 {
+        match self {
+            Watch::Motor(d) => d.port_number(),
+            Watch::Rotation(d) => d.port_number(),
+            Watch::Optical(d) => d.port_number(),
+            Watch::Distance(d) => d.port_number(),
+            Watch::Imu(d) => d.port_number(),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -59,6 +78,39 @@ fn motor_row(logs: &mut Vec<String>, name: &str, port: u8, m: &Motor) -> Row {
         _ => "N/A".to_string(),
     };
     (format!("{name} P{port}"), s, 600.0, info)
+}
+
+fn watch_row(logs: &mut Vec<String>, name: &str, watch: &Watch) -> Row {
+    let port = watch.port();
+    match watch {
+        Watch::Motor(m) => motor_row(logs, name, port, m),
+        Watch::Rotation(r) => {
+            let a = read(logs, port, r.position()).map(|a| a.as_degrees().rem_euclid(360.0));
+            let info = a.map_or("N/A".to_string(), |a| format!("{a:.1} deg"));
+            (format!("{name} P{port}"), a, 360.0, info)
+        }
+        Watch::Optical(o) => {
+            let hue = read(logs, port, o.hue());
+            let near = read(logs, port, o.proximity());
+            let info = match (hue, near) {
+                (Some(h), Some(p)) => format!("hue {h:.0} prox {p:.2}"),
+                _ => "N/A".to_string(),
+            };
+            (format!("{name} P{port}"), hue, 360.0, info)
+        }
+        Watch::Distance(s) => {
+            let mm = read(logs, port, s.object())
+                .flatten()
+                .map(|o| o.distance as f64);
+            let info = mm.map_or("no object".to_string(), |v| format!("{v:.0} mm"));
+            (format!("{name} P{port}"), mm, 2000.0, info)
+        }
+        Watch::Imu(i) => {
+            let h = read(logs, port, i.heading()).map(|a| a.as_degrees());
+            let info = h.map_or("N/A".to_string(), |v| format!("{v:.1} deg"));
+            (format!("{name} P{port}"), h, 360.0, info)
+        }
+    }
 }
 
 fn put(d: &mut Display, s: &str, x: i16, y: i16, c: Color) {
@@ -118,18 +170,18 @@ fn draw_rows(d: &mut Display, rows: &[&Row], skip: usize, take: usize, top: i16)
     }
 }
 
-#[allow(dead_code)]
-impl Robot {
+impl Dashboard {
+    #[allow(dead_code)]
     pub(crate) fn log(&mut self, msg: String) {
-        push(&mut self.dash.logs, msg);
+        push(&mut self.logs, msg);
     }
 
-    fn scan(&mut self) {
+    fn scan(&mut self, owned: &[u8]) {
         for n in 1..=21u8 {
-            if OWNED.contains(&n) || self.dash.devices.iter().any(|(p, _)| *p == n) {
+            if owned.contains(&n) || self.devices.iter().any(|(p, _)| *p == n) {
                 continue;
             }
-            // SAFETY: ports used elsewhere are listed in OWNED and skipped
+            // SAFETY: ports used elsewhere are passed in `owned` and skipped
             let port = unsafe { SmartPort::new(n) };
             let Some(kind) = port.device_type() else {
                 continue;
@@ -146,13 +198,20 @@ impl Robot {
                 SmartDeviceType::Imu => Device::Imu(InertialSensor::new(port)),
                 other => Device::Other(other),
             };
-            self.dash.devices.push((n, device));
+            self.devices.push((n, device));
         }
-        self.dash.devices.sort_by_key(|(p, _)| *p);
+        self.devices.sort_by_key(|(p, _)| *p);
     }
 
-    pub(crate) fn draw_dashboard(&mut self) {
-        self.scan();
+    pub(crate) fn draw(
+        &mut self,
+        display: &mut Display,
+        mine: &[(String, Watch)],
+        reserved: &[u8],
+    ) {
+        let mut owned = reserved.to_vec();
+        owned.extend(mine.iter().map(|(_, w)| w.port()));
+        self.scan(&owned);
 
         let Dashboard {
             devices,
@@ -160,42 +219,22 @@ impl Robot {
             page,
             show_logs,
             presses,
-        } = &mut self.dash;
-        let port = self.my_motor.port_number();
-        let mut rows = vec![motor_row(logs, stringify!(my_motor), port, &self.my_motor)];
+        } = self;
+
+        let mut rows: Vec<Row> = mine.iter().map(|(n, w)| watch_row(logs, n, w)).collect();
         for (port, device) in devices.iter() {
-            let port = *port;
-            rows.push(match device {
-                Device::Motor(m) => motor_row(logs, "motor", port, m),
-                Device::Rotation(r) => {
-                    let a =
-                        read(logs, port, r.position()).map(|a| a.as_degrees().rem_euclid(360.0));
-                    let info = a.map_or("N/A".to_string(), |a| format!("{a:.1} deg"));
-                    (format!("rot P{port}"), a, 360.0, info)
+            let (name, watch) = match device {
+                Device::Motor(m) => ("motor", Watch::Motor(m)),
+                Device::Rotation(r) => ("rot", Watch::Rotation(r)),
+                Device::Optical(o) => ("optical", Watch::Optical(o)),
+                Device::Distance(s) => ("distance", Watch::Distance(s)),
+                Device::Imu(i) => ("imu", Watch::Imu(i)),
+                Device::Other(kind) => {
+                    rows.push((format!("{kind:?} P{port}"), None, 1.0, "online".into()));
+                    continue;
                 }
-                Device::Optical(o) => {
-                    let hue = read(logs, port, o.hue());
-                    let near = read(logs, port, o.proximity());
-                    let info = match (hue, near) {
-                        (Some(h), Some(p)) => format!("hue {h:.0} prox {p:.2}"),
-                        _ => "N/A".to_string(),
-                    };
-                    (format!("optical P{port}"), hue, 360.0, info)
-                }
-                Device::Distance(s) => {
-                    let mm = read(logs, port, s.object())
-                        .flatten()
-                        .map(|o| o.distance as f64);
-                    let info = mm.map_or("no object".to_string(), |v| format!("{v:.0} mm"));
-                    (format!("distance P{port}"), mm, 2000.0, info)
-                }
-                Device::Imu(imu) => {
-                    let h = read(logs, port, imu.heading()).map(|a| a.as_degrees());
-                    let info = h.map_or("N/A".to_string(), |v| format!("{v:.1} deg"));
-                    (format!("imu P{port}"), h, 360.0, info)
-                }
-                Device::Other(kind) => (format!("{kind:?} P{port}"), None, 1.0, "online".into()),
-            });
+            };
+            rows.push(watch_row(logs, name, &watch));
         }
 
         let (motors, sensors): (Vec<&Row>, Vec<&Row>) = rows.iter().partition(|r| r.2 == 600.0);
@@ -204,7 +243,7 @@ impl Robot {
             .div_ceil(4)
             .max(sensors.len().div_ceil(3))
             .max(1);
-        let touch = self.display.touch_status();
+        let touch = display.touch_status();
         if touch.press_count != *presses {
             *presses = touch.press_count;
             if touch.point.y >= 182 {
@@ -218,7 +257,7 @@ impl Robot {
         }
         *page = (*page).min(pages - 1);
 
-        let d = &mut self.display;
+        let d = display;
         d.set_render_mode(RenderMode::DoubleBuffered);
         d.fill(&Rect::new([0, 0], [479, 239]), BG);
 

@@ -1,8 +1,8 @@
 use vexide::prelude::*;
 
 mod autonomous;
-mod dashboard;
 mod driver;
+mod feather;
 mod robot;
 
 use crate::robot::Robot;
