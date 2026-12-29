@@ -6,6 +6,9 @@ pub enum ControlScheme {
     Tank,
     SingalArcade,
     SplitArcade,
+    Curvature,
+    RightBumpers,
+    LeftBumpers,
 }
 
 #[allow(dead_code)]
@@ -61,6 +64,31 @@ impl Drivetrain {
             ControlScheme::SplitArcade => {
                 let (y, x) = (state.left_stick.y(), state.right_stick.x());
                 (y + x, y - x)
+            }
+            ControlScheme::Curvature => {
+                let throttle = state.left_stick.y();
+                let mut turn = state.right_stick.x();
+                if turn.abs() < 0.05 {
+                    turn = 0.0;
+                }
+
+                //let quick = throttle.abs() < 0.05 || state.button_r1.is_pressed();
+                let quick = throttle.abs() < 0.05;
+                let steer = if quick { turn } else { throttle.abs() * turn };
+
+                let (l, r) = (throttle + steer, throttle - steer);
+                let scale = l.abs().max(r.abs()).max(1.0);
+                (l / scale, r / scale)
+            }
+            ControlScheme::LeftBumpers => {
+                let p = f64::from(state.button_l1.is_pressed())
+                    - f64::from(state.button_l2.is_pressed());
+                (p, -p)
+            }
+            ControlScheme::RightBumpers => {
+                let p = f64::from(state.button_r1.is_pressed())
+                    - f64::from(state.button_r2.is_pressed());
+                (p, -p)
             }
         };
 

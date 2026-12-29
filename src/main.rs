@@ -19,5 +19,8 @@ impl Compete for Robot {
 
 #[vexide::main(banner(enabled = false))]
 async fn main(peripherals: Peripherals) {
-    Robot::new(peripherals).compete().await;
+    let mut robot = Robot::new(peripherals);
+    robot.show_logo().await;
+    robot.compete().await;
+    //Robot::new(peripherals).compete().await;
 }
