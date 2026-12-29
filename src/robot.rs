@@ -2,6 +2,7 @@ use crate::feather::systems::*;
 use vexide::{
     display::{Display, Rect},
     prelude::*,
+    smart::motor::BrakeMode,
 };
 
 const LOGO: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/logo.rgb"));
@@ -61,14 +62,25 @@ impl Robot {
                 ],
                 direction: DrivetrainDirection::Normal,
                 control_scheme: ControlScheme::Curvature,
+                brake_mode: BrakeMode::Coast,
                 max_voltage: 12,
                 min_voltage: -12,
             },
 
             lift: Drivetrain {
-                motors: vec![left(peripherals.port_9), right(peripherals.port_10)],
+                motors: vec![
+                    DMotor {
+                        motor: Motor::new(peripherals.port_9, Gearset::Blue, Direction::Forward),
+                        side: Side::Left,
+                    },
+                    DMotor {
+                        motor: Motor::new(peripherals.port_10, Gearset::Blue, Direction::Forward),
+                        side: Side::Right,
+                    },
+                ],
                 direction: DrivetrainDirection::Normal,
                 control_scheme: ControlScheme::LeftBumpers,
+                brake_mode: BrakeMode::Hold,
                 max_voltage: 12,
                 min_voltage: -12,
             },

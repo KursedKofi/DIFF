@@ -1,5 +1,5 @@
 use crate::feather::dashboard::Watch;
-use vexide::prelude::*;
+use vexide::{prelude::*, smart::motor::BrakeMode};
 
 #[allow(dead_code)]
 pub enum ControlScheme {
@@ -34,6 +34,7 @@ pub struct Drivetrain {
     pub motors: Vec<DMotor>,
     pub direction: DrivetrainDirection,
     pub control_scheme: ControlScheme,
+    pub brake_mode: BrakeMode,
     pub max_voltage: i32,
     pub min_voltage: i32,
 }
@@ -103,7 +104,11 @@ impl Drivetrain {
             };
             let volts = (power * f64::from(self.max_voltage))
                 .clamp(f64::from(self.min_voltage), f64::from(self.max_voltage));
-            let _ = m.motor.set_voltage(volts);
+            if volts == 0.0 {
+                let _ = m.motor.brake(self.brake_mode);
+            } else {
+                let _ = m.motor.set_voltage(volts);
+            }
         }
     }
 }
