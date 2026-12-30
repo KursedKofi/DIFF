@@ -51,13 +51,15 @@ impl Robot {
 
             drivetrain: Drivetrain {
                 motors: vec![
+                    // Left
                     left(peripherals.port_1),
-                    left(peripherals.port_2),
+                    right(peripherals.port_2),
                     left(peripherals.port_3),
-                    left(peripherals.port_4),
-                    right(peripherals.port_5),
+                    right(peripherals.port_4),
+                    // Right
+                    left(peripherals.port_5),
                     right(peripherals.port_6),
-                    right(peripherals.port_7),
+                    left(peripherals.port_7),
                     right(peripherals.port_8),
                 ],
                 direction: DrivetrainDirection::Normal,
