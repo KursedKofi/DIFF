@@ -5,7 +5,7 @@ fn arm(motor: &mut Motor, controller: &Controller) {
     const MAX_VOLTAGE: f64 = 12.0;
 
     let state = controller.state().unwrap_or_default();
-    let power = f64::from(state.button_x.is_pressed()) - f64::from(state.button_b.is_pressed());
+    let power = f64::from(state.button_b.is_pressed()) - f64::from(state.button_x.is_pressed());
 
     if power == 0.0 {
         let _ = motor.brake(BrakeMode::Hold);

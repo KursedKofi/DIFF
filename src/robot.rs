@@ -101,7 +101,7 @@ impl Robot {
                 min_voltage: -12,
             },
 
-            arm: Motor::new(peripherals.port_11, Gearset::Green, Direction::Forward),
+            arm: Motor::new(peripherals.port_11, Gearset::Red, Direction::Forward),
         }
     }
 
