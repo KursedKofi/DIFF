@@ -67,7 +67,7 @@ impl Drivetrain {
                 (y + x, y - x)
             }
             ControlScheme::Curvature => {
-                let throttle = -state.left_stick.y();
+                let throttle = state.left_stick.y();
                 let mut turn = state.right_stick.x();
                 if turn.abs() < 0.05 {
                     turn = 0.0;

@@ -6,8 +6,6 @@ use vexide::{
 };
 
 const LOGO: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/logo.rgb"));
-const LEFT_DRIVE: Direction = Direction::Forward;
-const RIGHT_DRIVE: Direction = Direction::Reverse;
 const GEARSET_DRIVE: Gearset = Gearset::Blue;
 
 #[allow(dead_code)]
@@ -20,6 +18,7 @@ pub(crate) struct Robot {
     // Drivetrainconst RIGHT_DRIVE: Direction = Direction::Reverse;
     pub(crate) drivetrain: Drivetrain,
     pub(crate) lift: Drivetrain,
+    pub(crate) arm: Motor,
 }
 
 #[allow(dead_code)]
@@ -34,15 +33,6 @@ impl Robot {
         sleep(core::time::Duration::from_secs(2)).await;
     }
     pub(crate) fn new(peripherals: Peripherals) -> Self {
-        let left = |port| DMotor {
-            motor: Motor::new(port, GEARSET_DRIVE, LEFT_DRIVE),
-            side: Side::Left,
-        };
-        let right = |port| DMotor {
-            motor: Motor::new(port, GEARSET_DRIVE, RIGHT_DRIVE),
-            side: Side::Right,
-        };
-
         Self {
             // Core
             dash: Default::default(),
@@ -52,15 +42,39 @@ impl Robot {
             drivetrain: Drivetrain {
                 motors: vec![
                     // Left
-                    left(peripherals.port_1),
-                    right(peripherals.port_2),
-                    left(peripherals.port_3),
-                    right(peripherals.port_4),
+                    DMotor {
+                        motor: Motor::new(peripherals.port_1, GEARSET_DRIVE, Direction::Reverse),
+                        side: Side::Left,
+                    },
+                    DMotor {
+                        motor: Motor::new(peripherals.port_2, GEARSET_DRIVE, Direction::Forward),
+                        side: Side::Left,
+                    },
+                    DMotor {
+                        motor: Motor::new(peripherals.port_3, GEARSET_DRIVE, Direction::Reverse),
+                        side: Side::Left,
+                    },
+                    DMotor {
+                        motor: Motor::new(peripherals.port_4, GEARSET_DRIVE, Direction::Forward),
+                        side: Side::Left,
+                    },
                     // Right
-                    left(peripherals.port_5),
-                    right(peripherals.port_6),
-                    left(peripherals.port_7),
-                    right(peripherals.port_8),
+                    DMotor {
+                        motor: Motor::new(peripherals.port_5, GEARSET_DRIVE, Direction::Reverse),
+                        side: Side::Right,
+                    },
+                    DMotor {
+                        motor: Motor::new(peripherals.port_6, GEARSET_DRIVE, Direction::Forward),
+                        side: Side::Right,
+                    },
+                    DMotor {
+                        motor: Motor::new(peripherals.port_7, GEARSET_DRIVE, Direction::Reverse),
+                        side: Side::Right,
+                    },
+                    DMotor {
+                        motor: Motor::new(peripherals.port_8, GEARSET_DRIVE, Direction::Forward),
+                        side: Side::Right,
+                    },
                 ],
                 direction: DrivetrainDirection::Normal,
                 control_scheme: ControlScheme::Curvature,
@@ -86,6 +100,8 @@ impl Robot {
                 max_voltage: 12,
                 min_voltage: -12,
             },
+
+            arm: Motor::new(peripherals.port_11, Gearset::Green, Direction::Forward),
         }
     }
 
